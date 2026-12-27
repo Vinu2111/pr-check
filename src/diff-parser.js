@@ -20,8 +20,9 @@ function parseDiff(text) {
   for (const rawLine of text.split(/\r?\n/)) {
     if (rawLine.startsWith('diff --git ')) {
       finishFile();
+      const header = rawLine.match(/^diff --git a\/(.+) b\/(.+)$/);
       current = {
-        path: '',
+        path: header ? stripPrefix(`b/${header[2]}`) : '',
         isNew: false,
         isBinary: false,
         additions: []
@@ -60,7 +61,11 @@ function parseDiff(text) {
 
     if (rawLine.startsWith('--- ')) {
       const source = rawLine.slice(4).split('\t')[0];
-      if (source === '/dev/null') current.isNew = true;
+      if (source === '/dev/null') {
+        current.isNew = true;
+      } else if (!current.path) {
+        current.path = stripPrefix(source);
+      }
       continue;
     }
 
