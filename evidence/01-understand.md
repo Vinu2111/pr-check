@@ -1,0 +1,5 @@
+1. **Reliable diff-only checks:** committed secrets or API keys; `.env` files; accidental binaries or generated artifacts; debug logging or debugger statements; TODO/FIXME markers added in changed lines; merge-conflict markers; whitespace errors; and tests omitted when a change adds or modifies source files (flag for review, since the diff cannot prove test coverage).
+
+2. **False positives to avoid:** secret-like strings that are clearly placeholders or test fixtures; TODO/FIXME text in documentation or examples; and generated or binary files that are intentionally part of the project.
+
+3. **Out of scope for a zero-dependency v1.0:** understanding code intent or correctness; reliably judging test adequacy, security vulnerabilities, or whether a secret is live; checks that require repository-wide context, external services, or language-specific parsers; and broad style or policy enforcement that depends on project-specific rules.
