@@ -1,0 +1,330 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>pr-check — Pre-PR Hygiene Scorecard</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --surface: #1e293b;
+      --border: #334155;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --pass: #22c55e;
+      --warn: #f59e0b;
+      --fail: #ef4444;
+      --accent: #38bdf8;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+    .wrap { max-width: 960px; margin: 0 auto; padding: 32px 20px 64px; }
+    header { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; flex-wrap: wrap; margin-bottom: 24px; }
+    h1 { margin: 0; font-size: 28px; letter-spacing: -0.02em; }
+    .sub { margin: 4px 0 0; color: var(--muted); font-size: 14px; }
+    .badge { font-size: 12px; padding: 4px 10px; border-radius: 999px; border: 1px solid var(--border); color: var(--accent); }
+    .grid { display: grid; grid-template-columns: 1.2fr 1fr; gap: 20px; }
+    @media (max-width: 780px) { .grid { grid-template-columns: 1fr; } }
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 18px;
+    }
+    textarea {
+      width: 100%;
+      min-height: 300px;
+      background: #0b1120;
+      color: #e2e8f0;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 12px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 12.5px;
+      resize: vertical;
+    }
+    .controls { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin-top: 12px; }
+    button {
+      background: #0284c7;
+      color: #fff;
+      border: none;
+      border-radius: 8px;
+      padding: 8px 14px;
+      font-weight: 600;
+      font-size: 13px;
+      cursor: pointer;
+    }
+    button.secondary { background: transparent; border: 1px solid var(--border); color: var(--text); }
+    button:hover { opacity: 0.92; }
+    label.toggle { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--muted); margin-left: auto; cursor: pointer; }
+    .score-row { display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; }
+    .score { font-size: 42px; font-weight: 800; letter-spacing: -0.03em; }
+    .status { font-size: 13px; font-weight: 700; padding: 5px 12px; border-radius: 999px; }
+    .status.pass { background: rgba(34,197,94,0.16); color: var(--pass); }
+    .status.fail { background: rgba(239,68,68,0.16); color: var(--fail); }
+    .findings { display: flex; flex-direction: column; gap: 8px; max-height: 300px; overflow-y: auto; }
+    .finding {
+      border: 1px solid var(--border);
+      border-left: 4px solid var(--border);
+      border-radius: 8px;
+      padding: 10px 12px;
+      background: #0b1120;
+      font-size: 13px;
+    }
+    .finding.fail { border-left-color: var(--fail); }
+    .finding.warn { border-left-color: var(--warn); }
+    .finding-head { display: flex; justify-content: space-between; font-weight: 700; margin-bottom: 2px; }
+    .meta { color: var(--muted); font-size: 12px; font-family: ui-monospace, Menlo, monospace; }
+    .empty { color: var(--pass); font-size: 14px; padding: 14px 0; }
+    footer { margin-top: 24px; color: var(--muted); font-size: 12px; display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px; }
+    a { color: var(--accent); text-decoration: none; }
+    pre.json { margin: 12px 0 0; padding: 10px; background: #0b1120; border: 1px solid var(--border); border-radius: 8px; font-size: 11.5px; overflow-x: auto; max-height: 180px; color: #cbd5e1; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <div>
+        <h1>pr-check</h1>
+        <p class="sub">Zero-dependency pre-PR hygiene checker. Paste a <code>git diff</code> to check it locally in your browser.</p>
+      </div>
+      <span class="badge">v1.0 &middot; Client-side only</span>
+    </header>
+
+    <div class="grid">
+      <section class="card">
+        <textarea id="diffInput" spellcheck="false" placeholder="Paste unified git diff here..."></textarea>
+        <div class="controls">
+          <button id="analyzeBtn">Check Diff</button>
+          <button id="sampleFailBtn" class="secondary">Sample: Messy PR</button>
+          <button id="sampleCleanBtn" class="secondary">Sample: Clean PR</button>
+          <label class="toggle"><input type="checkbox" id="strictToggle" /> Strict mode</label>
+        </div>
+      </section>
+
+      <section class="card">
+        <div class="score-row">
+          <div>
+            <div class="meta">HYGIENE SCORE</div>
+            <div class="score" id="scoreVal">--</div>
+          </div>
+          <span class="status pass" id="statusBadge">READY</span>
+        </div>
+        <div id="findingsList" class="findings">
+          <div class="meta">Click "Check Diff" or load a sample diff to see results.</div>
+        </div>
+        <pre id="jsonOut" class="json" hidden></pre>
+      </section>
+    </div>
+
+    <footer>
+      <span>Runs entirely in your browser — no diff data ever leaves your device.</span>
+      <span>Built with OpenAI Codex &middot; <a href="https://github.com/Vinu2111/pr-check">View on GitHub</a></span>
+    </footer>
+  </div>
+
+  <script>
+    const SAMPLE_FAIL = [
+      'diff --git a/src/auth.js b/src/auth.js',
+      '--- a/src/auth.js',
+      '+++ b/src/auth.js',
+      '@@ -1,2 +1,6 @@',
+      ' function login(user) {',
+      '+  const apiKey = "sk-live-example987654321real";',
+      '+  console.log("debug user:", user); ',
+      '+  // TODO: remove temporary bypass',
+      '   return true;',
+      ' }',
+      'diff --git a/.env b/.env',
+      'new file mode 100644',
+      '--- /dev/null',
+      '+++ b/.env',
+      '@@ -0,0 +1 @@',
+      '+DATABASE_URL=redacted'
+    ].join('\n');
+
+    const SAMPLE_CLEAN = [
+      'diff --git a/src/greet.js b/src/greet.js',
+      '--- /dev/null',
+      '+++ b/src/greet.js',
+      '@@ -0,0 +1,3 @@',
+      '+function greet(name) {',
+      '+  return `Hello, ${name}`;',
+      '+}',
+      'diff --git a/test/greet.test.js b/test/greet.test.js',
+      '--- /dev/null',
+      '+++ b/test/greet.test.js',
+      '@@ -0,0 +1,1 @@',
+      '+assert.equal(greet("world"), "Hello, world");'
+    ].join('\n');
+
+    function stripPrefix(p) {
+      return p.startsWith('a/') || p.startsWith('b/') ? p.slice(2) : p;
+    }
+
+    function parseDiff(text) {
+      const files = [];
+      let current = null;
+      let inHunk = false;
+      let newLine = 0;
+
+      const finish = () => {
+        if (current && current.path) files.push(current);
+        current = null;
+        inHunk = false;
+      };
+
+      for (const rawLine of text.split(/\r?\n/)) {
+        if (rawLine.startsWith('diff --git ')) {
+          finish();
+          const m = rawLine.match(/^diff --git a\/(.+) b\/(.+)$/);
+          current = { path: m ? stripPrefix('b/' + m[2]) : '', isNew: false, isBinary: false, additions: [] };
+          continue;
+        }
+        if ((rawLine.startsWith('Binary files ') && rawLine.endsWith(' differ')) || rawLine === 'GIT binary patch') {
+          if (!current) current = { path: '', isNew: false, isBinary: false, additions: [] };
+          current.isBinary = true;
+          const m = rawLine.match(/^Binary files (.+) and (.+) differ$/);
+          if (!current.path && m) current.path = stripPrefix(m[2]);
+          continue;
+        }
+        if (!current) continue;
+        if (rawLine.startsWith('+++ ')) {
+          const target = rawLine.slice(4).split('\t')[0];
+          if (target !== '/dev/null') current.path = stripPrefix(target);
+          continue;
+        }
+        if (rawLine.startsWith('--- ')) {
+          const source = rawLine.slice(4).split('\t')[0];
+          if (source === '/dev/null') current.isNew = true;
+          else if (!current.path) current.path = stripPrefix(source);
+          continue;
+        }
+        const hunk = rawLine.match(/^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@/);
+        if (hunk) { inHunk = true; newLine = Number(hunk[3]); continue; }
+        if (!inHunk) continue;
+        if (rawLine.startsWith('+') && !rawLine.startsWith('+++')) {
+          current.additions.push({ line: newLine++, content: rawLine.slice(1) });
+        } else if (rawLine.startsWith(' ')) {
+          newLine++;
+        } else if (!rawLine.startsWith('-') && !rawLine.startsWith('\\')) {
+          inHunk = false;
+        }
+      }
+      finish();
+      return files;
+    }
+
+    const isDocOrExample = (p) => /(^|\/)(docs?|examples?)\//i.test(p) || /\.(md|mdx|txt|rst)$/i.test(p);
+    const isTestFile = (p) => /(^|\/)(__tests__|tests?)\//i.test(p) || /\.(test|spec)\.[cm]?[jt]sx?$/i.test(p);
+    const isEnvFile = (p) => /(^|\/)\.env(\.[^/]+)?$/i.test(p) && !/\.env\.(example|sample|template)$/i.test(p);
+    const isSourceFile = (p) => !isDocOrExample(p) && !isTestFile(p) && /\.[cm]?[jt]sx?$|\.py$|\.java$|\.go$|\.rs$/i.test(p);
+    const isPlaceholder = (v) => /^(example|changeme|your[_-]?key|dummy|fake|placeholder|redacted|x+)$/i.test(v.trim());
+
+    function analyze(diffText, strict) {
+      const files = parseDiff(diffText);
+      const findings = [];
+      const add = (rule, severity, message, file, line) => findings.push({ rule, severity, message, file, ...(line ? { line } : {}) });
+
+      let touchedSource = [];
+      let touchedTest = false;
+
+      for (const f of files) {
+        if (isTestFile(f.path)) touchedTest = true;
+        else if (isSourceFile(f.path)) touchedSource.push(f.path);
+
+        if (isEnvFile(f.path)) {
+          add('ENV_FILE', 'fail', 'Changed .env file; do not commit environment secrets.', f.path);
+          continue;
+        }
+        if (f.isBinary || /(^|\/)(dist|build)\//i.test(f.path) || /\.(exe|dll|so|dylib|zip|tar|gz|pdf|pyc|class|jar)$/i.test(f.path)) {
+          if (!/\.(png|jpe?g|gif|webp|ico|woff2?|ttf|otf|svg)$/i.test(f.path)) {
+            add('ARTIFACT', 'warn', 'Possible accidental binary or generated artifact.', f.path);
+          }
+        }
+        for (const a of f.additions) {
+          const t = a.content;
+          if (!isTestFile(f.path)) {
+            const sm = t.match(/\b(api[_-]?key|secret|password|auth[_-]?token|access[_-]?token)\b\s*[:=]\s*["']([^"']{6,})["']/i);
+            if (sm && !isPlaceholder(sm[2])) {
+              add('SECRET', 'fail', 'Secret-like value detected; value redacted from report.', f.path, a.line);
+            }
+          }
+          if (!isDocOrExample(f.path) && !isTestFile(f.path)) {
+            if (/\b(console\.(log|debug|trace)|debugger\b)/.test(t)) {
+              add('DEBUG', 'warn', 'Debug logging or debugger statement added.', f.path, a.line);
+            }
+            if (/\b(TODO|FIXME)\b/.test(t)) {
+              add('TODO', 'warn', 'TODO/FIXME marker added in code.', f.path, a.line);
+            }
+          }
+          if (/^(<{7}|={7}|>{7})/.test(t)) {
+            add('CONFLICT', 'fail', 'Merge-conflict marker found in added line.', f.path, a.line);
+          }
+          if (/[ \t]+$/.test(t)) {
+            add('WHITESPACE', 'fail', 'Trailing whitespace added.', f.path, a.line);
+          }
+        }
+      }
+
+      if (touchedSource.length && !touchedTest) {
+        add('TESTS', 'warn', 'Source files changed without changed test files; review test coverage.', touchedSource[0]);
+      }
+
+      const fails = findings.filter((x) => x.severity === 'fail').length;
+      const warns = findings.filter((x) => x.severity === 'warn').length;
+      const score = Math.max(0, Math.min(100, 100 - fails * 25 - warns * 10));
+      const passed = strict ? (fails === 0 && warns === 0) : (fails === 0);
+      return { version: '1.0', score, passed, findings };
+    }
+
+    function esc(s) {
+      return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    }
+
+    function render() {
+      const res = analyze(document.getElementById('diffInput').value, document.getElementById('strictToggle').checked);
+      document.getElementById('scoreVal').textContent = res.score + '/100';
+      const badge = document.getElementById('statusBadge');
+      badge.textContent = res.passed ? 'PASS' : 'FAIL';
+      badge.className = 'status ' + (res.passed ? 'pass' : 'fail');
+
+      const list = document.getElementById('findingsList');
+      if (!res.findings.length) {
+        list.innerHTML = '<div class="empty">No hygiene issues found. Ready to open a PR.</div>';
+      } else {
+        list.innerHTML = res.findings.map((f) =>
+          '<div class="finding ' + f.severity + '">' +
+            '<div class="finding-head"><span>[' + f.severity.toUpperCase() + '] ' + esc(f.rule) + '</span>' +
+            '<span class="meta">' + esc(f.file) + (f.line ? ':' + f.line : '') + '</span></div>' +
+            '<div>' + esc(f.message) + '</div>' +
+          '</div>'
+        ).join('');
+      }
+      const jsonOut = document.getElementById('jsonOut');
+      jsonOut.hidden = false;
+      jsonOut.textContent = JSON.stringify(res, null, 2);
+    }
+
+    document.getElementById('analyzeBtn').addEventListener('click', render);
+    document.getElementById('strictToggle').addEventListener('change', render);
+    document.getElementById('sampleFailBtn').addEventListener('click', () => {
+      document.getElementById('diffInput').value = SAMPLE_FAIL;
+      render();
+    });
+    document.getElementById('sampleCleanBtn').addEventListener('click', () => {
+      document.getElementById('diffInput').value = SAMPLE_CLEAN;
+      render();
+    });
+
+    document.getElementById('diffInput').value = SAMPLE_FAIL;
+    render();
+  </script>
+</body>
+</html>
