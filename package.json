@@ -1,0 +1,16 @@
+{
+  "name": "pr-check",
+  "version": "1.0.0",
+  "description": "Zero-dependency pre-PR hygiene checker CLI, GitHub Action, and browser scorecard",
+  "bin": {
+    "pr-check": "./bin/pr-check.js"
+  },
+  "scripts": {
+    "test": "node --test",
+    "check": "node bin/pr-check.js"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "license": "MIT"
+}
