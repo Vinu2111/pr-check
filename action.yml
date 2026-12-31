@@ -1,0 +1,52 @@
+name: 'pr-check'
+description: 'Zero-dependency pre-PR hygiene checker for Git diffs'
+inputs:
+  base:
+    description: 'Git ref to compare the working tree against (defaults to origin/<base_ref> on pull_request events)'
+    required: false
+    default: ''
+  file:
+    description: 'Path to a unified diff file to analyze instead of running git diff'
+    required: false
+    default: ''
+  strict:
+    description: 'Treat warnings as failures'
+    required: false
+    default: 'false'
+  json:
+    description: 'Emit JSON output'
+    required: false
+    default: 'false'
+runs:
+  using: 'composite'
+  steps:
+    - name: Set up Node.js
+      uses: actions/setup-node@v4
+      with:
+        node-version: 22
+
+    - name: Run pr-check
+      shell: bash
+      env:
+        INPUT_BASE: ${{ inputs.base }}
+        INPUT_FILE: ${{ inputs.file }}
+        INPUT_STRICT: ${{ inputs.strict }}
+        INPUT_JSON: ${{ inputs.json }}
+        DEFAULT_BASE_REF: ${{ github.base_ref }}
+        ACTION_PATH: ${{ github.action_path }}
+      run: |
+        args=()
+        if [ -n "$INPUT_FILE" ]; then
+          args+=(--file "$INPUT_FILE")
+        elif [ -n "$INPUT_BASE" ]; then
+          args+=(--base "$INPUT_BASE")
+        elif [ -n "$DEFAULT_BASE_REF" ]; then
+          args+=(--base "origin/$DEFAULT_BASE_REF")
+        fi
+        if [ "$INPUT_STRICT" = "true" ]; then
+          args+=(--strict)
+        fi
+        if [ "$INPUT_JSON" = "true" ]; then
+          args+=(--json)
+        fi
+        node "$ACTION_PATH/bin/pr-check.js" "${args[@]}"

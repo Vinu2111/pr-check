@@ -46,9 +46,22 @@ Expected result: 24 passing tests.
 
 ## Demo and automation
 
-Open [`docs/index.html`](docs/index.html) for the live browser demo.
+Try the live browser demo at [vinu2111.github.io/pr-check](https://vinu2111.github.io/pr-check/) or open [`docs/index.html`](docs/index.html) locally.
 
-Run `pr-check` on pull requests in GitHub Actions (see [`.github/workflows/ci.yml`](.github/workflows/ci.yml)):
+Use `pr-check` as a composite GitHub Action (defined in [`action.yml`](action.yml)):
+
+```yaml
+- uses: actions/checkout@v4
+  with:
+    fetch-depth: 0
+
+- uses: Vinu2111/pr-check@main
+  with:
+    strict: 'false'
+    json: 'true'
+```
+
+Or run the CLI directly in a workflow (see [`.github/workflows/ci.yml`](.github/workflows/ci.yml)):
 
 ```yaml
 - uses: actions/checkout@v4
@@ -63,3 +76,7 @@ Run `pr-check` on pull requests in GitHub Actions (see [`.github/workflows/ci.ym
   if: github.event_name == 'pull_request'
   run: node bin/pr-check.js --base origin/${{ github.base_ref }} --json
 ```
+
+## License
+
+MIT — see [`LICENSE`](LICENSE).
