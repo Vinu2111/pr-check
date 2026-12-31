@@ -46,4 +46,20 @@ Expected result: 24 passing tests.
 
 ## Demo and automation
 
-Open [`docs/index.html`](docs/index.html) for the live browser demo. GitHub Actions automation can run `pr-check` on pull requests.
+Open [`docs/index.html`](docs/index.html) for the live browser demo.
+
+Run `pr-check` on pull requests in GitHub Actions (see [`.github/workflows/ci.yml`](.github/workflows/ci.yml)):
+
+```yaml
+- uses: actions/checkout@v4
+  with:
+    fetch-depth: 0
+
+- uses: actions/setup-node@v4
+  with:
+    node-version: 22
+
+- name: Run pr-check on PR diff
+  if: github.event_name == 'pull_request'
+  run: node bin/pr-check.js --base origin/${{ github.base_ref }} --json
+```
